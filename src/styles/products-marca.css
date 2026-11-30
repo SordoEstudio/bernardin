@@ -160,6 +160,7 @@
 }
 
 .category {
+    scroll-margin-top: 148px;
     margin-bottom: 42px;
     padding: clamp(28px, 4vw, 48px);
     background: rgba(255, 255, 255, 0.72);
