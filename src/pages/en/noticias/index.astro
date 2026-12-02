@@ -1,9 +1,10 @@
 ---
 import BaseLayout from "../../../layouts/BaseLayout.astro";
+import PageHero from "../../../components/PageHero.astro";
 import { cms } from "../../../lib/cms";
 import type { NewsItem } from "../../../lib/cms/types";
 
-interface NoticiasHeaderData { txt_eyebrow?: string; txt_h1?: string; txt_descripcion?: string; txt_leer_noticia?: string; }
+interface NoticiasHeaderData { txt_eyebrow?: string; txt_h1?: string; txt_descripcion?: string; txt_leer_noticia?: string; img_header_optional?: string; }
 
 const locale = "en";
 const [{ items: articles }, { components }] = await Promise.all([
@@ -21,13 +22,13 @@ const fmtDate = (item: NewsItem) =>
 ---
 
 <BaseLayout title="News | Bernardin" locale={locale}>
-    <section class="page-hero">
+    <PageHero imgHeader={noticiasHeader?.img_header_optional}>
         <div class="container">
             <span class="eyebrow">{noticiasHeader?.txt_eyebrow}</span><h1>{noticiasHeader?.txt_h1}</h1><p>
                 {noticiasHeader?.txt_descripcion}
             </p>
         </div>
-    </section>
+    </PageHero>
     <section class="section">
         <div class="container">
             <div class="news-grid" id="news-grid">

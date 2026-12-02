@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import PageHero from '../components/PageHero.astro';
 import { cms } from '../lib/cms';
 
 interface CMSContactItem { icon_contacto?: string; txt_label: string; link_destino: string; txt_valor?: string; }
@@ -10,6 +11,7 @@ interface ContactoInfoData {
   txt_descripcion?: string;
   txt_btn_submit?: string;
   lista_contacto?: CMSContactItem[];
+  img_header_optional?: string;
 }
 
 const [{ components }, formSchema] = await Promise.all([
@@ -25,12 +27,12 @@ const fMensaje = fFields.find(f => f.id === 'campo_3');
 const successMsg = formSchema?.settings?.success_message ?? '¡Mensaje enviado!';
 ---
 <BaseLayout locale="es" title="Contacto | Bernardin">
-  <section class="page-hero">
+  <PageHero imgHeader={contactoInfo?.img_header_optional}>
     <div class="container">
       <div class="breadcrumbs"><a href="/">Inicio</a> / Contacto</div>
       <h1>{contactoInfo?.txt_h1}</h1>
     </div>
-  </section>
+  </PageHero>
   <section class="section">
     <div class="container contact-grid">
       <div>

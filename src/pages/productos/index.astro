@@ -1,12 +1,13 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
+import PageHero from "../../components/PageHero.astro";
 import site from "../../data/site.json";
 import { cms } from "../../lib/cms";
 import { getTypeNamesForProduct, getBrandIdForProduct, slugifyType, getProductImageUrl } from "../../lib/products-utils";
 import type { Product } from "../../lib/cms/types";
 import '../../styles/products-index.css';
 
-interface ProductosHeaderData { txt_h1?: string; txt_descripcion?: string; txt_ver_productos?: string; }
+interface ProductosHeaderData { txt_h1?: string; txt_descripcion?: string; txt_ver_productos?: string; img_header_optional?: string; }
 
 const [{ components }, { products: allProducts }] = await Promise.all([
     cms.components.list({ page_filter: "Productos", locale: "es" }).catch(() => ({ components: [] })),
@@ -38,7 +39,7 @@ const typeGroups = orderedTypes.map((typeName) => ({
 ---
 
 <BaseLayout locale="es" title="Productos | Bernardin">
-    <section class="page-hero">
+    <PageHero imgHeader={productosHeader?.img_header_optional}>
         <div class="container">
             <div class="breadcrumbs"><a href="/">Inicio</a> / Productos</div>
             <h1>{productosHeader?.txt_h1}</h1>
@@ -51,7 +52,7 @@ const typeGroups = orderedTypes.map((typeName) => ({
                 ))}
             </div>
         </div>
-    </section>
+    </PageHero>
 
     <!-- ── search + filters ───────────────────────────── -->
     <div class="search-bar-outer">

@@ -1,8 +1,9 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro'
+import PageHero from '../../components/PageHero.astro'
 import { cms } from '../../lib/cms'
 
-interface EmpresaHeroData { txt_h1?: string; }
+interface EmpresaHeroData { txt_h1?: string; img_header_optional?: string; }
 interface EmpresaIntroData { txt_eyebrow?: string; txt_h2?: string; txt_quote?: string; txt_descripcion?: string; }
 interface MilestonesData { txt_eyebrow_seccion?: string; txt_h2_seccion?: string; lista_milestones?: { txt_year: string; txt_descripcion: string }[]; }
 interface ValoresData { txt_eyebrow_seccion?: string; txt_h2_seccion?: string; lista_valores?: { txt_titulo: string; txt_descripcion: string }[]; }
@@ -29,12 +30,12 @@ const VALOR_ICONS = [
 ];
 ---
 <BaseLayout locale="en" title="Company | Bernardin">
-  <section class="page-hero">
+  <PageHero imgHeader={empresaHero?.img_header_optional}>
     <div class="container">
       <div class="breadcrumbs"><a href="/en">Home</a> / Company</div>
       <h1>{empresaHero?.txt_h1}</h1>
     </div>
-  </section>
+  </PageHero>
   <section class="section">
     <div class="container split">
       <div>
