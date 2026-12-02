@@ -1,0 +1,12 @@
+---
+interface Props {
+  imgHeader?: string;
+}
+const { imgHeader } = Astro.props;
+---
+<section
+  class:list={["page-hero", { "has-bg": !!imgHeader }]}
+  style={imgHeader ? `--ph-bg: url('${imgHeader}')` : undefined}
+>
+  <slot />
+</section>

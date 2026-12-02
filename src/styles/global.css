@@ -251,6 +251,71 @@ h3 {
   background: var(--lime);
 }
 
+/* Hero — image background */
+.hero.has-img {
+  background: var(--hero-bg) center / cover no-repeat;
+}
+.hero.has-img::after {
+  background: linear-gradient(to right, rgba(10,30,20,0.72), rgba(10,30,20,0.42));
+}
+
+/* Hero — YouTube video background */
+.hero-video {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.hero-video iframe {
+  position: absolute;
+  width: 100vw;
+  height: 56.25vw; /* 16:9 */
+  min-height: 100%;
+  min-width: 177.78vh; /* 16:9 */
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border: none;
+}
+.hero.has-video::after {
+  background: linear-gradient(to right, rgba(10,30,20,0.65), rgba(10,30,20,0.35));
+}
+
+/* ---------- Page hero — image background ---------- */
+.page-hero {
+  position: relative;
+}
+.page-hero.has-bg {
+  background-image: var(--ph-bg);
+  background-size: cover;
+  background-position: center;
+  color: white;
+}
+.page-hero.has-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, rgba(15,40,25,0.78), rgba(15,40,25,0.48));
+  pointer-events: none;
+}
+.page-hero.has-bg .container {
+  position: relative;
+  z-index: 1;
+}
+.page-hero.has-bg h1,
+.page-hero.has-bg h2,
+.page-hero.has-bg p {
+  color: white;
+}
+.page-hero.has-bg .eyebrow {
+  color: rgba(168,229,177,0.9);
+}
+.page-hero.has-bg .breadcrumbs,
+.page-hero.has-bg .breadcrumbs a {
+  color: rgba(255,255,255,0.72);
+}
+
 /* ---------- Stats ---------- */
 .stats {
   display: grid;
@@ -494,6 +559,20 @@ h3 {
   color: #b9d9c2;
 }
 
+.footer-grid > div:first-child {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.footer-grid > div:first-child .logo img {
+  object-position: center;
+}
+.footer-grid > div:first-child > p {
+  margin-top: 10px;
+  color: #ccebd2;
+}
+
 .whatsapp {
   position: fixed;
   right: 24px;
@@ -569,6 +648,10 @@ h3 {
     --gap: 14px;
     --card-h: 230px;
   }
+
+  .page-hero { padding: 44px 0 52px; }
+  .stat:nth-child(2n) { border-right: none; }
+  .story-panel { padding: 32px; min-height: 280px; }
 }
 
 @media (max-width: 480px) {
