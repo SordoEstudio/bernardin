@@ -6,7 +6,7 @@ import { BRAND_CATEGORY_ID, getProductImageUrl } from "../../lib/products-utils"
 import type { Product, NewsItem } from "../../lib/cms/types";
 
 interface CMSBtnField { txt_label: string; link_url: string; link_tipo?: string; }
-interface HeroData { txt_eyebrow?: string; txt_titulo?: string; txt_texto?: string; btn_cta?: CMSBtnField; img_fondo_optional?: string; link_video_youtube_optional?: string; }
+interface HeroData { txt_eyebrow?: string; txt_titulo?: string; txt_texto?: string; btn_cta?: CMSBtnField; img_fondo_optional?: string; txt_video_youtube_optional?: string; }
 interface StatsData { lista_stats?: { txt_numero: string; txt_label: string }[]; }
 interface StoryData { txt_eyebrow?: string; txt_titulo?: string; txt_descripcion?: string; }
 interface MarcasData { txt_eyebrow?: string; txt_h2?: string; txt_descripcion?: string; txt_cta_brands?: string; }
@@ -31,7 +31,7 @@ function getYouTubeId(url?: string): string | null {
   const m = url.match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{11})/);
   return m?.[1] ?? null;
 }
-const ytId = getYouTubeId(hero?.link_video_youtube_optional);
+const ytId = getYouTubeId(hero?.txt_video_youtube_optional);
 const heroImg = !ytId ? (hero?.img_fondo_optional ?? null) : null;
 const stats = cms.components.getByType<StatsData>(components, "stats");
 const story = cms.components.getByType<StoryData>(components, "story_panel");
@@ -46,7 +46,7 @@ const fmtDate = (item: NewsItem) => new Date(item.publishedAt ?? item.createdAt)
     {ytId && (
       <div class="hero-video">
         <iframe
-          src={`https://www.youtube.com/embed/${ytId}?autoplay=1&mute=1&loop=1&playlist=${ytId}&controls=0&playsinline=1&rel=0`}
+          src={`https://www.youtube.com/embed/${ytId}?autoplay=1&mute=1&loop=1&playlist=${ytId}&controls=0&playsinline=1&rel=0&disablekb=1&iv_load_policy=3`}
           allow="autoplay; encrypted-media"
           title="Hero video"
         />
