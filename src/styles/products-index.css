@@ -21,6 +21,17 @@
     border-color: rgba(255,255,255,.7);
     box-shadow: 0 6px 16px rgba(25,67,40,.1);
 }
+/* when page-hero has background image, make pills opaque so dark logos stay readable */
+.page-hero.has-bg .brand-strip a {
+    background: rgba(255,255,255,.92);
+    border-color: rgba(255,255,255,.95);
+    backdrop-filter: blur(4px);
+}
+.page-hero.has-bg .brand-strip a:hover {
+    background: rgba(255,255,255,1);
+    border-color: white;
+    box-shadow: 0 6px 20px rgba(0,0,0,.18);
+}
 .brand-strip img {
     width: 140px;
     height: 38px;
