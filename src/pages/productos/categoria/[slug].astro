@@ -2,7 +2,7 @@
 import BaseLayout from "../../../layouts/BaseLayout.astro";
 import site from "../../../data/site.json";
 import { cms } from "../../../lib/cms";
-import { getProductImageUrl, getBrandIdForProduct } from "../../../lib/products-utils";
+import { getProductImageUrl, getBrandIdForProduct, slugifyType } from "../../../lib/products-utils";
 import type { Category, Product } from "../../../lib/cms/types";
 import '../../../styles/products-index.css';
 import '../../../styles/products-categoria.css';
@@ -31,13 +31,13 @@ export async function getStaticPaths() {
                         const res = await cms.products
                             .list({ category: child._id, limit: 1, locale: "es" })
                             .catch(() => ({ products: [] as Product[] }));
-                        return getProductImageUrl(res.products[0], "");
+                        return res.products[0] ? getProductImageUrl(res.products[0], "") : "";
                     }),
                 );
             }
 
             return {
-                params: { slug: cat.slug },
+                params: { slug: cat.slug ?? slugifyType(cat.name) },
                 props: { cat, parent, children, isLeaf, products, subcatImages },
             };
         }),
@@ -64,7 +64,7 @@ const { cat, parent, children, isLeaf, products, subcatImages } = Astro.props as
                 {parent && (
                     <>
                         <span>/</span>
-                        <a href={`/productos/categoria/${parent.slug}`}>{parent.name}</a>
+                        <a href={`/productos/categoria/${parent.slug ?? slugifyType(parent.name)}`}>{parent.name}</a>
                     </>
                 )}
                 <span>/</span>
@@ -80,7 +80,7 @@ const { cat, parent, children, isLeaf, products, subcatImages } = Astro.props as
             <div class="container">
                 <div class="subcat-grid">
                     {children.map((child, i) => (
-                        <a class="cat-card" href={`/productos/categoria/${child.slug}`}>
+                        <a class="cat-card" href={`/productos/categoria/${child.slug ?? slugifyType(child.name)}`}>
                             {subcatImages[i] && (
                                 <img class="cat-card-img" src={subcatImages[i]} alt={child.name} loading="lazy" />
                             )}

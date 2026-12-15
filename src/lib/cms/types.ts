@@ -295,7 +295,7 @@ export interface CMSComponentsClient {
 export interface Category {
   _id: string;
   name: string;
-  slug: string;
+  slug: string | null;
   description?: string;
   parent: string | null;
   image: string | null;

@@ -3,7 +3,7 @@ import BaseLayout from "../../../layouts/BaseLayout.astro";
 import PageHero from "../../../components/PageHero.astro";
 import site from "../../../data/site.json";
 import { cms } from "../../../lib/cms";
-import { getProductImageUrl, getBrandIdForProduct } from "../../../lib/products-utils";
+import { getProductImageUrl, getBrandIdForProduct, slugifyType } from "../../../lib/products-utils";
 import type { Category, Product } from "../../../lib/cms/types";
 import '../../../styles/products-index.css';
 
@@ -25,7 +25,7 @@ const catImages = await Promise.all(
         const { products } = await cms.products
             .list({ category: cat._id, limit: 1, locale: "en" })
             .catch(() => ({ products: [] as Product[] }));
-        return getProductImageUrl(products[0], "");
+        return products[0] ? getProductImageUrl(products[0], "") : "";
     }),
 );
 
@@ -58,7 +58,7 @@ const featured = featuredRaw
                 <h2 class="cat-section-title">Our products</h2>
                 <div class="cat-grid">
                     {rootsWithImages.map(({ cat, image }) => (
-                        <a class="cat-card" href={`/en/productos/categoria/${cat.slug}`}>
+                        <a class="cat-card" href={`/en/productos/categoria/${cat.slug ?? slugifyType(cat.name)}`}>
                             {image && <img class="cat-card-img" src={image} alt={cat.name} loading="lazy" />}
                             <div class="cat-card-label">
                                 <span>{cat.name}</span>
