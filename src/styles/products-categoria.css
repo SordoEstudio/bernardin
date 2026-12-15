@@ -27,10 +27,10 @@
 .subcat-section { padding: 48px 0 64px; }
 .subcat-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 20px;
 }
-/* .cat-card, .cat-card-img, .cat-card-label, .cat-card-arrow
+/* .cat-card, .cat-card-media, .cat-card-img, .cat-card-label, .cat-card-arrow
    defined in products-index.css — reused here */
 
 /* ── product listing (leaf category) ─────────────── */
@@ -46,5 +46,6 @@
 
 @media (max-width: 700px) {
     .subcat-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+    .subcat-grid .cat-card-media { padding: 16px; }
     .cat-page-header { padding: 28px 0 20px; }
 }

@@ -60,7 +60,9 @@ const featured = featuredRaw
                 <div class="cat-grid">
                     {rootsWithImages.map(({ cat, image }) => (
                         <a class="cat-card" href={`/en/productos/categoria/${cat.slug ?? slugifyType(cat.name)}`}>
-                            {image && <img class="cat-card-img" src={image} alt={cat.name} loading="lazy" />}
+                            <div class="cat-card-media">
+                                {image && <img class="cat-card-img" src={image} alt={cat.name} loading="lazy" />}
+                            </div>
                             <div class="cat-card-label">
                                 <span>{cat.name}</span>
                                 <span class="cat-card-arrow">→</span>

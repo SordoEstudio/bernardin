@@ -90,9 +90,11 @@ const { cat, parent, children, isLeaf, products, subcatImages } = Astro.props as
                 <div class="subcat-grid">
                     {children.map((child, i) => (
                         <a class="cat-card" href={`/en/productos/categoria/${child.slug ?? slugifyType(child.name)}`}>
-                            {subcatImages[i] && (
-                                <img class="cat-card-img" src={subcatImages[i]} alt={child.name} loading="lazy" />
-                            )}
+                            <div class="cat-card-media">
+                                {subcatImages[i] && (
+                                    <img class="cat-card-img" src={subcatImages[i]} alt={child.name} loading="lazy" />
+                                )}
+                            </div>
                             <div class="cat-card-label">
                                 <span>{child.name}</span>
                                 <span class="cat-card-arrow">→</span>
