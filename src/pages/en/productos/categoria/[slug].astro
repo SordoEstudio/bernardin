@@ -1,0 +1,136 @@
+---
+import BaseLayout from "../../../../layouts/BaseLayout.astro";
+import site from "../../../../data/site.json";
+import { cms } from "../../../../lib/cms";
+import { getProductImageUrl, getBrandIdForProduct, slugifyType } from "../../../../lib/products-utils";
+import type { Category, Product } from "../../../../lib/cms/types";
+import '../../../../styles/products-index.css';
+import '../../../../styles/products-categoria.css';
+
+export async function getStaticPaths() {
+    const allCats = await cms.categories.list().catch(() => [] as Category[]);
+
+    // Deduplicate: some legacy categories share the same effective slug
+    const seen = new Set<string>();
+    const uniqueCats = allCats.filter((cat) => {
+        const s = cat.slug ?? slugifyType(cat.name);
+        if (seen.has(s)) return false;
+        seen.add(s);
+        return true;
+    });
+
+    return Promise.all(
+        uniqueCats.map(async (cat) => {
+            const children = allCats.filter((c) => c.parent === cat._id);
+            const isLeaf = children.length === 0;
+            const parent = cat.parent ? allCats.find((c) => c._id === cat.parent) ?? null : null;
+
+            let products: Product[] = [];
+            let subcatImages: string[] = [];
+
+            if (isLeaf) {
+                const res = await cms.products
+                    .list({ category: cat._id, locale: "en", limit: 500 })
+                    .catch(() => ({ products: [] as Product[] }));
+                products = res.products.sort((a, b) => (b.price ?? 0) - (a.price ?? 0));
+            } else {
+                subcatImages = await Promise.all(
+                    children.map(async (child) => {
+                        if (child.image) return child.image;
+                        const res = await cms.products
+                            .list({ category: child._id, limit: 1, locale: "en" })
+                            .catch(() => ({ products: [] as Product[] }));
+                        return res.products[0] ? getProductImageUrl(res.products[0], "") : "";
+                    }),
+                );
+            }
+
+            return {
+                params: { slug: cat.slug ?? slugifyType(cat.name) },
+                props: { cat, parent, children, isLeaf, products, subcatImages },
+            };
+        }),
+    );
+}
+
+const { cat, parent, children, isLeaf, products, subcatImages } = Astro.props as {
+    cat: Category;
+    parent: Category | null;
+    children: Category[];
+    isLeaf: boolean;
+    products: Product[];
+    subcatImages: string[];
+};
+---
+
+<BaseLayout locale="en" title={`${cat.name} | Products | Bernardin`}>
+    <div class="container">
+        <div class="cat-page-header">
+            <nav class="cat-breadcrumb">
+                <a href="/en">Home</a>
+                <span>/</span>
+                <a href="/en/productos">Products</a>
+                {parent && (
+                    <>
+                        <span>/</span>
+                        <a href={`/en/productos/categoria/${parent.slug ?? slugifyType(parent.name)}`}>{parent.name}</a>
+                    </>
+                )}
+                <span>/</span>
+                <span>{cat.name}</span>
+            </nav>
+            <h1 class="cat-page-title">{cat.name}</h1>
+            {cat.description && <p class="cat-page-desc">{cat.description}</p>}
+        </div>
+    </div>
+
+    {!isLeaf && (
+        <section class="subcat-section">
+            <div class="container">
+                <div class="subcat-grid">
+                    {children.map((child, i) => (
+                        <a class="cat-card" href={`/en/productos/categoria/${child.slug ?? slugifyType(child.name)}`}>
+                            <div class="cat-card-media">
+                                {subcatImages[i] && (
+                                    <img class="cat-card-img" src={subcatImages[i]} alt={child.name} loading="lazy" />
+                                )}
+                            </div>
+                            <div class="cat-card-label">{child.name}</div>
+                        </a>
+                    ))}
+                </div>
+            </div>
+        </section>
+    )}
+
+    {isLeaf && (
+        <section class="catprod-section">
+            <div class="container">
+                {products.length > 0 ? (
+                    <>
+                        <p class="catprod-count">{products.length} product{products.length !== 1 ? "s" : ""}</p>
+                        <div class="products-grid">
+                            {products.map((product) => {
+                                const brandId = getBrandIdForProduct(product);
+                                const brand = site.brands.find((b) => b.id === brandId);
+                                return (
+                                    <article class="product-card">
+                                        <a href={`/en/productos/${brandId ?? ""}/${product.slug}`}>
+                                            <div class="card-media">
+                                                <img src={getProductImageUrl(product, brand?.logo || "")} alt={product.locale?.title ?? product.slug} loading="lazy" />
+                                            </div>
+                                            {brand && <span class="card-brand">{brand.name}</span>}
+                                            <h3>{product.locale?.title ?? product.slug}</h3>
+                                        </a>
+                                    </article>
+                                );
+                            })}
+                        </div>
+                    </>
+                ) : (
+                    <p class="catprod-count">No products in this category.</p>
+                )}
+            </div>
+        </section>
+    )}
+</BaseLayout>

@@ -103,15 +103,6 @@
       "color": "#085294",
       "logo": "/brands/Samasz/Logo - Samasz.svg",
       "productTypes": ["forraje"]
-    },
-    {
-      "id": "casale",
-      "name": "Casale",
-      "tag": "Tecnología para el campo",
-      "tagEn": "Technology for agriculture",
-      "color": "#257446",
-      "logo": "/brands/Casale/Logo - Casale.svg",
-      "productTypes": ["equipos"]
     }
   ],
   "stats": [

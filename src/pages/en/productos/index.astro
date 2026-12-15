@@ -1,179 +1,341 @@
 ---
 import BaseLayout from "../../../layouts/BaseLayout.astro";
+import PageHero from "../../../components/PageHero.astro";
 import site from "../../../data/site.json";
 import { cms } from "../../../lib/cms";
-import { getTypeNamesForProduct, slugifyType } from "../../../lib/products-utils";
+import { getProductImageUrl, getBrandIdForProduct, slugifyType, BRAND_CATEGORY_ID } from "../../../lib/products-utils";
+import type { Category, Product } from "../../../lib/cms/types";
+import '../../../styles/products-index.css';
 
-interface ProductosHeaderData { txt_h1?: string; txt_descripcion?: string; txt_ver_productos?: string; }
+interface ProductosHeaderData { txt_h1?: string; txt_descripcion?: string; img_header_optional?: string; }
 
-const [{ components }, { products: allProducts }] = await Promise.all([
+const [{ components }, allCats, { products: featuredRaw }, ...brandFetches] = await Promise.all([
     cms.components.list({ page_filter: "Productos", locale: "en" }).catch(() => ({ components: [] })),
-    cms.products.list({ locale: "en", limit: 500 }).catch(() => ({ products: [] })),
+    cms.categories.list().catch(() => [] as Category[]),
+    cms.products.list({ featured: true, locale: "en", limit: 500 }).catch(() => ({ products: [] as Product[] })),
+    ...site.brands
+        .filter((b) => BRAND_CATEGORY_ID[b.id])
+        .map((b) =>
+            cms.products
+                .list({ locale: "en", category: BRAND_CATEGORY_ID[b.id], limit: 500 })
+                .then(({ products }) => ({ brandId: b.id, products }))
+                .catch(() => ({ brandId: b.id, products: [] as Product[] })),
+        ),
 ]);
+const allProducts = brandFetches.flatMap(({ brandId, products }) =>
+    products.map((p) => ({ product: p, brandId }))
+);
+
 const productosHeader = cms.components.getByType<ProductosHeaderData>(components, "productos_header");
-const typeNames = [...new Set(allProducts.flatMap((p) => getTypeNamesForProduct(p)))].sort((a, b) => a.localeCompare(b, "en"));
+
+const catById = new Map(allCats.map((c) => [c._id, c.name]));
+function resolveProductCatNames(p: Product): string[] {
+    if (!p.categories?.length) return [];
+    const first = p.categories[0];
+    if (typeof first === 'string') {
+        return (p.categories as string[]).map((id) => catById.get(id) ?? "").filter(Boolean);
+    }
+    return (p.categories as { _id: string; name: string }[]).map((c) => c.name);
+}
+
+const brandIds = new Set(Object.values(BRAND_CATEGORY_ID));
+const roots = allCats.filter((c) => c.parent === null && !brandIds.has(c._id));
+
+const catImages = await Promise.all(
+    roots.map(async (cat) => {
+        if (cat.image) return cat.image;
+        const { products } = await cms.products
+            .list({ category: cat._id, limit: 1, locale: "en" })
+            .catch(() => ({ products: [] as Product[] }));
+        return products[0] ? getProductImageUrl(products[0], "") : "";
+    }),
+);
+
+const rootsWithImages = roots.map((cat, i) => ({ cat, image: catImages[i] }));
+
+const featured = featuredRaw
+    .filter((p) => getBrandIdForProduct(p))
+    .sort((a, b) => (b.price ?? 0) - (a.price ?? 0));
+
+const BRAND_NAMES_SET = new Set(['Bernardin','Unia','Antonio Carraro','SaMASZ']);
+const enrichedAll = allProducts
+    .map(({ product: p, brandId }) => {
+        const brand = site.brands.find((b) => b.id === brandId);
+        const catNames = resolveProductCatNames(p).filter((n) => !BRAND_NAMES_SET.has(n));
+        return { product: p, brandId, brand, catNames };
+    })
+    .sort((a, b) => {
+        if (a.brandId === "bernardin" && b.brandId !== "bernardin") return -1;
+        if (b.brandId === "bernardin" && a.brandId !== "bernardin") return 1;
+        return (b.product.price ?? 0) - (a.product.price ?? 0);
+    });
+
+const orderedBrands = [...new Set(enrichedAll.map((e) => e.brandId!))];
+const brandGroups = orderedBrands.map((brandId) => ({
+    brandId,
+    brand: site.brands.find((b) => b.id === brandId),
+    products: enrichedAll.filter((e) => e.brandId === brandId),
+}));
+
+const nonBrandCats = allCats.filter((c) => !brandIds.has(c._id));
+const rootCats = nonBrandCats.filter((c) => c.parent === null).sort((a, b) => a.name.localeCompare(b.name, "es"));
+const catOptions: { cat: Category; isChild: boolean }[] = [];
+for (const root of rootCats) {
+    catOptions.push({ cat: root, isChild: false });
+    const children = nonBrandCats
+        .filter((c) => c.parent === root._id)
+        .sort((a, b) => a.name.localeCompare(b.name, "es"));
+    for (const child of children) {
+        catOptions.push({ cat: child, isChild: true });
+    }
+}
 ---
 
-<BaseLayout locale="en" title="Products | Bernardin"
-    ><section class="page-hero">
+<BaseLayout locale="en" title="Products | Bernardin">
+    <PageHero imgHeader={productosHeader?.img_header_optional}>
         <div class="container">
-            <div class="breadcrumbs"><a href="/en">Home</a> / Products</div><h1>
-                {productosHeader?.txt_h1}
-            </h1><p>
-                {productosHeader?.txt_descripcion}
-            </p>
-        </div>
-    </section><section class="section">
-        <div class="container">
-            <div class="brand-grid">
-                {
-                    site.brands.map((b) => (
-                        <a
-                            class="brand-card brand-card-logo"
-                            href={`/en/productos/${b.id}`}
-                        >
-                            <>
-                                <img src={b.logo} alt={`${b.name} logo`} />
-                                <p>{b.tagEn}</p>
-                                <span class="arrow">{productosHeader?.txt_ver_productos}</span>
-                            </>
-                        </a>
-                    ))
-                }
+            <div class="breadcrumbs"><a href="/en">Home</a> / Products</div>
+            <h1>{productosHeader?.txt_h1}</h1>
+            <p>{productosHeader?.txt_descripcion}</p>
+            <div class="brand-strip" aria-label="Bernardin brands">
+                {site.brands.map((b) => (
+                    <a href={`/en/productos/${b.id}`}>
+                        <img src={b.logo} alt={b.name} />
+                    </a>
+                ))}
             </div>
         </div>
-    </section>
-    <section class="section tipo-section">
+    </PageHero>
+
+    <div class="search-bar-outer">
         <div class="container">
-            <h2 class="tipo-title">Browse by type</h2>
-            <div class="tipo-chips">
-                {
-                    typeNames.map((name) => (
-                        <a class="tipo-chip" href={`/en/productos/tipo/${slugifyType(name)}`}>
-                            {name}
-                        </a>
-                    ))
-                }
+            <div class="controls-row">
+                <div class="search-inline" id="search-inline">
+                    <button class="search-open-btn" id="search-open-btn" type="button" aria-label="Search products">
+                        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                            <circle cx="8.5" cy="8.5" r="5.5" stroke="currentColor" stroke-width="1.6"/>
+                            <path d="M13 13l4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                        </svg>
+                    </button>
+                    <input id="product-search" class="search-expand-input" type="search" placeholder="Search products..." autocomplete="off" />
+                    <button class="search-close-btn" id="search-close-btn" type="button" aria-label="Close search">
+                        <svg viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                    </button>
+                </div>
+
+                <div class="ctrl select-ctrl" id="marca-wrap">
+                    <button class="ctrl-btn" id="marca-trigger" type="button" aria-haspopup="listbox" aria-expanded="false">
+                        <span id="marca-label">All brands</span>
+                        <svg class="ctrl-chevron" viewBox="0 0 12 8" fill="none" aria-hidden="true">
+                            <path d="M1 1l5 5 5-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </button>
+                    <ul class="ctrl-panel hidden" id="marca-panel" role="listbox">
+                        <li class="ctrl-option active" data-value="" data-label="All brands" role="option">All brands</li>
+                        {site.brands.map((b) => (
+                            <li class="ctrl-option" data-value={b.id} data-label={b.name} role="option">{b.name}</li>
+                        ))}
+                    </ul>
+                </div>
+
+                {catOptions.length > 0 && (
+                    <div class="ctrl select-ctrl" id="cat-wrap">
+                        <button class="ctrl-btn" id="cat-trigger" type="button" aria-haspopup="listbox" aria-expanded="false">
+                            <span id="cat-label">All categories</span>
+                            <svg class="ctrl-chevron" viewBox="0 0 12 8" fill="none" aria-hidden="true">
+                                <path d="M1 1l5 5 5-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </button>
+                        <ul class="ctrl-panel hidden" id="cat-panel" role="listbox">
+                            <li class="ctrl-option active" data-value="" data-label="All categories" role="option">All categories</li>
+                            {catOptions.map(({ cat, isChild }) => (
+                                <li
+                                    class={`ctrl-option${isChild ? " ctrl-option-child" : ""}`}
+                                    data-value={cat.name}
+                                    data-label={cat.name}
+                                    role="option"
+                                >
+                                    {isChild ? `↳ ${cat.name}` : cat.name}
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                )}
             </div>
         </div>
-    </section></BaseLayout
-><style>
-    .brand-grid {
-        grid-template-columns: repeat(6, 1fr);
-        gap: 18px;
+    </div>
+
+    {rootsWithImages.length > 0 && (
+        <section class="cat-section" id="cat-section">
+            <div class="container">
+                <h2 class="cat-section-title">Our products</h2>
+                <div class="cat-grid">
+                    {rootsWithImages.map(({ cat, image }) => (
+                        <a class="cat-card" href={`/en/productos/categoria/${cat.slug ?? slugifyType(cat.name)}`}>
+                            <div class="cat-card-media">
+                                {image && <img class="cat-card-img" src={image} alt={cat.name} loading="lazy" />}
+                            </div>
+                            <div class="cat-card-label">{cat.name}</div>
+                        </a>
+                    ))}
+                </div>
+            </div>
+        </section>
+    )}
+
+    {featured.length > 0 && (
+        <section class="featured-section" id="featured-section">
+            <div class="container">
+                <h2 class="featured-title">Featured products</h2>
+                <div class="products-grid">
+                    {featured.map((product) => {
+                        const brandId = getBrandIdForProduct(product);
+                        const brand = site.brands.find((b) => b.id === brandId);
+                        return (
+                            <article class="product-card">
+                                <a href={`/en/productos/${brandId}/${product.slug}`}>
+                                    <div class="card-media">
+                                        <img src={getProductImageUrl(product, brand?.logo || "")} alt={product.locale?.title ?? product.slug} loading="lazy" />
+                                    </div>
+                                    {brand && <span class="card-brand">{brand.name}</span>}
+                                    <h3>{product.locale?.title ?? product.slug}</h3>
+                                </a>
+                            </article>
+                        );
+                    })}
+                </div>
+            </div>
+        </section>
+    )}
+
+    {enrichedAll.length > 0 && (
+        <section class="all-products-section hidden" id="all-products-section">
+            <div class="container">
+                <div class="result-bar">
+                    <p class="result-count hidden" id="result-count"></p>
+                    <p class="no-results hidden" id="no-results">No results found.</p>
+                </div>
+                {brandGroups.map(({ brandId, brand, products: group }) => (
+                    <div class="type-group" data-brand={brandId}>
+                        <h2 class="type-group-title">{brand?.name ?? brandId}</h2>
+                        <div class="products-grid">
+                            {group.map(({ product, brandId: bid, brand: b, catNames }) => (
+                                <article
+                                    class="product-card"
+                                    data-nombre={(product.locale?.title ?? product.slug).toLowerCase()}
+                                    data-marca={bid}
+                                    data-categorias={catNames.join("|")}
+                                >
+                                    <a href={`/en/productos/${bid}/${product.slug}`}>
+                                        <div class="card-media">
+                                            <img src={getProductImageUrl(product, b?.logo || "")} alt={product.locale?.title ?? product.slug} loading="lazy" />
+                                        </div>
+                                        {b && <span class="card-brand">{b.name}</span>}
+                                        <h3>{product.locale?.title ?? product.slug}</h3>
+                                    </a>
+                                </article>
+                            ))}
+                        </div>
+                    </div>
+                ))}
+            </div>
+        </section>
+    )}
+</BaseLayout>
+
+<script is:inline>
+(function () {
+    var searchInput     = document.getElementById("product-search");
+    var allCards        = Array.from(document.querySelectorAll("#all-products-section .product-card"));
+    var groups          = Array.from(document.querySelectorAll("#all-products-section .type-group"));
+    var countEl         = document.getElementById("result-count");
+    var noResultsEl     = document.getElementById("no-results");
+    var allProductsSec  = document.getElementById("all-products-section");
+    var catSection      = document.getElementById("cat-section");
+    var featuredSection = document.getElementById("featured-section");
+    var activeMarca     = "";
+    var activeCat       = "";
+
+    var searchInline   = document.getElementById("search-inline");
+    var searchOpenBtn  = document.getElementById("search-open-btn");
+    var searchCloseBtn = document.getElementById("search-close-btn");
+
+    searchOpenBtn.addEventListener("click", function () {
+        searchInline.classList.add("open");
+        searchInput.focus();
+    });
+    searchCloseBtn.addEventListener("click", function () {
+        searchInline.classList.remove("open");
+        searchInput.value = "";
+        filter();
+    });
+
+    function toggleMode(hasFilter) {
+        allProductsSec.classList.toggle("hidden", !hasFilter);
+        if (catSection)      catSection.classList.toggle("hidden", hasFilter);
+        if (featuredSection) featuredSection.classList.toggle("hidden", hasFilter);
     }
-    .brand-card-logo {
-        display: flex;
-        min-height: 220px;
-        flex-direction: column;
-        align-items: flex-start;
-        justify-content: space-between;
-        padding: 28px 26px;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: var(--white);
-        box-shadow: var(--shadow);
-        overflow: hidden;
-    }
-    .brand-card-logo:nth-child(1) {
-        grid-column: 1 / span 2;
-    }
-    .brand-card-logo:nth-child(2) {
-        grid-column: 3 / span 2;
-    }
-    .brand-card-logo:nth-child(3) {
-        grid-column: 5 / span 2;
-    }
-    .brand-card-logo:nth-child(4) {
-        grid-column: 2 / span 2;
-    }
-    .brand-card-logo:nth-child(5) {
-        grid-column: 4 / span 2;
-    }
-    .brand-card-logo img {
-        width: min(100%, 220px);
-        height: 72px;
-        object-fit: contain;
-        object-position: left center;
-    }
-    .brand-card-logo p {
-        margin: 18px 0 0;
-        color: #566b60;
-        max-width: 22ch;
-    }
-    .arrow {
-        color: var(--blue);
-        font-weight: 700;
-        text-transform: uppercase;
-        font-size: 0.78rem;
-        letter-spacing: 0.06em;
-        white-space: nowrap;
-    }
-    .tipo-section {
-        background: var(--pale, #f4f8f4);
-        border-top: 1px solid var(--line, #d9e2da);
-    }
-    .tipo-title {
-        margin: 0 0 32px;
-        font-size: clamp(1.4rem, 3vw, 2rem);
-        color: var(--green, #257446);
-    }
-    .tipo-chips {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-    }
-    .tipo-chip {
-        display: inline-block;
-        padding: 8px 18px;
-        background: #fff;
-        border: 1px solid var(--line, #d9e2da);
-        border-radius: 999px;
-        font-size: 0.88rem;
-        font-weight: 500;
-        color: var(--green, #257446);
-        text-decoration: none;
-        transition: background 180ms ease, border-color 180ms ease, color 180ms ease;
-    }
-    .tipo-chip:hover {
-        background: var(--green, #257446);
-        border-color: var(--green, #257446);
-        color: #fff;
-    }
-    @media (max-width: 700px) {
-        .section {
-            padding: 64px 0;
+
+    function filter() {
+        var q = searchInput.value.toLowerCase().trim();
+        var hasFilter = !!(q || activeMarca || activeCat);
+        toggleMode(hasFilter);
+        if (!hasFilter) {
+            countEl.classList.add("hidden");
+            noResultsEl.classList.add("hidden");
+            return;
         }
-        .brand-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 14px;
-        }
-        .brand-card-logo,
-        .brand-card-logo:nth-child(n) {
-            grid-column: auto;
-            min-height: 205px;
-            padding: 22px 18px;
-        }
-        .brand-card-logo:nth-child(5) {
-            grid-column: 1 / -1;
-            max-width: calc(50% - 7px);
-            width: 100%;
-            justify-self: center;
-        }
-        .brand-card-logo img {
-            width: 100%;
-            height: 58px;
-            object-position: center;
-        }
-        .brand-card-logo p {
-            font-size: 0.95rem;
-            line-height: 1.35;
-            margin-top: 14px;
-        }
-        .arrow {
-            font-size: 0.68rem;
-            letter-spacing: 0.03em;
-        }
+        var matchCount = 0;
+        allCards.forEach(function (card) {
+            var cats = (card.dataset.categorias || "").split("|");
+            var show = (
+                (!q || (card.dataset.nombre || "").includes(q)) &&
+                (!activeMarca || card.dataset.marca === activeMarca) &&
+                (!activeCat   || cats.includes(activeCat))
+            );
+            card.classList.toggle("hidden", !show);
+            if (show) matchCount++;
+        });
+        groups.forEach(function (group) {
+            group.classList.toggle("hidden",
+                group.querySelectorAll(".product-card:not(.hidden)").length === 0
+            );
+        });
+        countEl.textContent = matchCount + " product" + (matchCount !== 1 ? "s" : "");
+        countEl.classList.remove("hidden");
+        noResultsEl.classList.toggle("hidden", matchCount > 0);
     }
-</style>
+
+    searchInput.addEventListener("input", filter);
+
+    function makeDropdown(wrapperId, triggerId, labelId, panelId, onSelect) {
+        var wrap    = document.getElementById(wrapperId);
+        var trigger = document.getElementById(triggerId);
+        var label   = document.getElementById(labelId);
+        var panel   = document.getElementById(panelId);
+        if (!wrap) return;
+        var items = panel.querySelectorAll(".ctrl-option");
+        function open()  { panel.classList.remove("hidden"); trigger.setAttribute("aria-expanded","true"); }
+        function close() { panel.classList.add("hidden");    trigger.setAttribute("aria-expanded","false"); }
+        trigger.addEventListener("click", function () {
+            panel.classList.contains("hidden") ? open() : close();
+        });
+        items.forEach(function (item) {
+            item.addEventListener("click", function () {
+                items.forEach(function (i) { i.classList.remove("active"); });
+                item.classList.add("active");
+                label.textContent = item.dataset.label;
+                onSelect(item.dataset.value);
+                close();
+                filter();
+            });
+        });
+        document.addEventListener("click", function (e) {
+            if (!wrap.contains(e.target)) close();
+        });
+    }
+
+    makeDropdown("marca-wrap", "marca-trigger", "marca-label", "marca-panel", function (v) { activeMarca = v; });
+    makeDropdown("cat-wrap",   "cat-trigger",   "cat-label",   "cat-panel",   function (v) { activeCat   = v; });
+})();
+</script>
