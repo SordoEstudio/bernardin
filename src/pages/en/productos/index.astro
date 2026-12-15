@@ -3,38 +3,37 @@ import BaseLayout from "../../../layouts/BaseLayout.astro";
 import PageHero from "../../../components/PageHero.astro";
 import site from "../../../data/site.json";
 import { cms } from "../../../lib/cms";
-import { getTypeNamesForProduct, getBrandIdForProduct, slugifyType, getProductImageUrl } from "../../../lib/products-utils";
-import type { Product } from "../../../lib/cms/types";
+import { getProductImageUrl, getBrandIdForProduct } from "../../../lib/products-utils";
+import type { Category, Product } from "../../../lib/cms/types";
 import '../../../styles/products-index.css';
 
-interface ProductosHeaderData { txt_h1?: string; txt_descripcion?: string; txt_ver_productos?: string; img_header_optional?: string; }
+interface ProductosHeaderData { txt_h1?: string; txt_descripcion?: string; img_header_optional?: string; }
 
-const [{ components }, { products: allProducts }] = await Promise.all([
+const [{ components }, allCats, { products: featuredRaw }] = await Promise.all([
     cms.components.list({ page_filter: "Productos", locale: "en" }).catch(() => ({ components: [] })),
-    cms.products.list({ locale: "en", limit: 500 }).catch(() => ({ products: [] as Product[] })),
+    cms.categories.list().catch(() => [] as Category[]),
+    cms.products.list({ featured: true, locale: "en", limit: 500 }).catch(() => ({ products: [] as Product[] })),
 ]);
+
 const productosHeader = cms.components.getByType<ProductosHeaderData>(components, "productos_header");
-const typeNames = [...new Set(allProducts.flatMap((p) => getTypeNamesForProduct(p)))].sort((a, b) => a.localeCompare(b, "en"));
 
-const enrichedProducts = allProducts
-    .map((p) => {
-        const brandId = getBrandIdForProduct(p);
-        const brand = site.brands.find((b) => b.id === brandId);
-        const types = getTypeNamesForProduct(p);
-        return { product: p, brandId, brand, types };
-    })
-    .filter((e) => e.brandId)
-    .sort((a, b) => {
-        if (a.brandId === 'bernardin' && b.brandId !== 'bernardin') return -1;
-        if (b.brandId === 'bernardin' && a.brandId !== 'bernardin') return 1;
-        return 0;
-    });
+const roots = allCats.filter((c) => c.parent === null);
 
-const orderedTypes = [...new Set(enrichedProducts.map((e) => e.types[0]).filter(Boolean))];
-const typeGroups = orderedTypes.map((typeName) => ({
-    typeName,
-    products: enrichedProducts.filter((e) => e.types[0] === typeName),
-}));
+const catImages = await Promise.all(
+    roots.map(async (cat) => {
+        if (cat.image) return cat.image;
+        const { products } = await cms.products
+            .list({ category: cat._id, limit: 1, locale: "en" })
+            .catch(() => ({ products: [] as Product[] }));
+        return getProductImageUrl(products[0], "");
+    }),
+);
+
+const rootsWithImages = roots.map((cat, i) => ({ cat, image: catImages[i] }));
+
+const featured = featuredRaw
+    .filter((p) => getBrandIdForProduct(p))
+    .sort((a, b) => (b.price ?? 0) - (a.price ?? 0));
 ---
 
 <BaseLayout locale="en" title="Products | Bernardin">
@@ -53,87 +52,35 @@ const typeGroups = orderedTypes.map((typeName) => ({
         </div>
     </PageHero>
 
-    <div class="search-bar-outer">
-        <div class="container">
-            <div class="controls-row">
-
-                <!-- expandable lupa search -->
-                <div class="search-inline" id="search-inline-idx">
-                    <button class="search-open-btn" id="search-open-btn-idx" type="button" aria-label="Search products">
-                        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                            <circle cx="8.5" cy="8.5" r="5.5" stroke="currentColor" stroke-width="1.6"/>
-                            <path d="M13 13l4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-                        </svg>
-                    </button>
-                    <input id="product-search" class="search-expand-input" type="search" placeholder="Search products..." autocomplete="off" />
-                    <button class="search-close-btn" id="search-close-btn-idx" type="button" aria-label="Close search">
-                        <svg viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-                    </button>
+    {rootsWithImages.length > 0 && (
+        <section class="cat-section">
+            <div class="container">
+                <h2 class="cat-section-title">Our products</h2>
+                <div class="cat-grid">
+                    {rootsWithImages.map(({ cat, image }) => (
+                        <a class="cat-card" href={`/en/productos/categoria/${cat.slug}`}>
+                            {image && <img class="cat-card-img" src={image} alt={cat.name} loading="lazy" />}
+                            <div class="cat-card-label">
+                                <span>{cat.name}</span>
+                                <span class="cat-card-arrow">→</span>
+                            </div>
+                        </a>
+                    ))}
                 </div>
-
-                <div class="ctrl select-ctrl" id="marca-wrap">
-                    <button class="ctrl-btn" id="marca-trigger" type="button" aria-haspopup="listbox" aria-expanded="false">
-                        <span id="marca-label">All brands</span>
-                        <svg class="ctrl-chevron" viewBox="0 0 12 8" fill="none" aria-hidden="true">
-                            <path d="M1 1l5 5 5-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-                        </svg>
-                    </button>
-                    <ul class="ctrl-panel hidden" id="marca-panel" role="listbox">
-                        <li class="ctrl-option active" data-value="" data-label="All brands" role="option">All brands</li>
-                        {site.brands.map((b) => (
-                            <li class="ctrl-option" data-value={b.id} data-label={b.name} role="option">{b.name}</li>
-                        ))}
-                    </ul>
-                </div>
-
-                <div class="ctrl combo-ctrl" id="tipo-wrap">
-                    <input
-                        id="tipo-combo"
-                        class="ctrl-combo-input"
-                        type="text"
-                        placeholder="All types"
-                        autocomplete="off"
-                        role="combobox"
-                        aria-expanded="false"
-                        aria-haspopup="listbox"
-                        aria-autocomplete="list"
-                    />
-                    <svg class="ctrl-chevron" id="tipo-chevron" viewBox="0 0 12 8" fill="none" aria-hidden="true">
-                        <path d="M1 1l5 5 5-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                    <button class="ctrl-clear hidden" id="tipo-clear" type="button" aria-label="Clear type">
-                        <svg viewBox="0 0 10 10" fill="none"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-                    </button>
-                    <ul class="ctrl-panel hidden" id="tipo-panel" role="listbox">
-                        <li class="ctrl-option active" data-value="" data-label="All types" role="option">All types</li>
-                        {typeNames.map((name) => (
-                            <li class="ctrl-option" data-value={slugifyType(name)} data-label={name} role="option">{name}</li>
-                        ))}
-                    </ul>
-                </div>
-
             </div>
-        </div>
-    </div>
+        </section>
+    )}
 
-    <!-- ── type-grouped products ─────────────────────── -->
-    <section class="section type-groups-section" id="type-groups-section">
-        <div class="container">
-            <div class="result-bar">
-                <p class="result-count hidden" id="result-count"></p>
-                <p class="no-results hidden" id="no-results">No results for your search.</p>
-            </div>
-            {typeGroups.map(({ typeName, products: group }) => (
-                <div class="type-group" data-type={slugifyType(typeName)}>
-                    <h2 class="type-group-title">{typeName}</h2>
-                    <div class="products-grid">
-                        {group.map(({ product, brandId, brand, types }) => (
-                            <article
-                                class="product-card"
-                                data-nombre={(product.locale?.title ?? product.slug).toLowerCase()}
-                                data-marca={brandId}
-                                data-tipo={types.map(slugifyType).join("|")}
-                            >
+    {featured.length > 0 && (
+        <section class="featured-section">
+            <div class="container">
+                <h2 class="featured-title">Featured products</h2>
+                <div class="products-grid">
+                    {featured.map((product) => {
+                        const brandId = getBrandIdForProduct(product);
+                        const brand = site.brands.find((b) => b.id === brandId);
+                        return (
+                            <article class="product-card">
                                 <a href={`/en/productos/${brandId}/${product.slug}`}>
                                     <div class="card-media">
                                         <img src={getProductImageUrl(product, brand?.logo || "")} alt={product.locale?.title ?? product.slug} loading="lazy" />
@@ -142,146 +89,10 @@ const typeGroups = orderedTypes.map((typeName) => ({
                                     <h3>{product.locale?.title ?? product.slug}</h3>
                                 </a>
                             </article>
-                        ))}
-                    </div>
+                        );
+                    })}
                 </div>
-            ))}
-        </div>
-    </section>
-
-    <section class="section tipo-section">
-        <div class="container">
-            <h2 class="tipo-title">Browse by type</h2>
-            <div class="tipo-chips">
-                {typeNames.map((name) => (
-                    <a class="tipo-chip" href={`/en/productos/tipo/${slugifyType(name)}`}>{name}</a>
-                ))}
             </div>
-        </div>
-    </section>
+        </section>
+    )}
 </BaseLayout>
-
-<script is:inline>
-(function () {
-    var searchInput = document.getElementById("product-search");
-    var allCards    = Array.from(document.querySelectorAll(".product-card"));
-    var groups      = Array.from(document.querySelectorAll(".type-group"));
-    var countEl     = document.getElementById("result-count");
-    var noResultsEl = document.getElementById("no-results");
-    var activeMarca = "";
-    var activeTipo  = "";
-
-    var searchInline   = document.getElementById("search-inline-idx");
-    var searchOpenBtn  = document.getElementById("search-open-btn-idx");
-    var searchCloseBtn = document.getElementById("search-close-btn-idx");
-    searchOpenBtn.addEventListener("click", function () {
-        searchInline.classList.add("open");
-        searchInput.focus();
-    });
-    searchCloseBtn.addEventListener("click", function () {
-        searchInline.classList.remove("open");
-        searchInput.value = "";
-        filter();
-    });
-
-    function filter() {
-        var q = searchInput.value.toLowerCase().trim();
-        var hasFilter = q || activeMarca || activeTipo;
-        var matchCount = 0;
-        allCards.forEach(function (card) {
-            var show = !hasFilter || (
-                (!q || (card.dataset.nombre || "").includes(q)) &&
-                (!activeMarca || card.dataset.marca === activeMarca) &&
-                (!activeTipo  || (card.dataset.tipo  || "").split("|").includes(activeTipo))
-            );
-            card.classList.toggle("hidden", !show);
-            if (show) matchCount++;
-        });
-        groups.forEach(function (group) {
-            group.classList.toggle("hidden",
-                group.querySelectorAll(".product-card:not(.hidden)").length === 0
-            );
-        });
-        if (hasFilter) {
-            countEl.textContent = matchCount + " product" + (matchCount !== 1 ? "s" : "");
-            countEl.classList.remove("hidden");
-            noResultsEl.classList.toggle("hidden", matchCount > 0);
-        } else {
-            countEl.classList.add("hidden");
-            noResultsEl.classList.add("hidden");
-        }
-    }
-
-    searchInput.addEventListener("input", filter);
-
-    function makeDropdown(wrapperId, triggerId, labelId, panelId) {
-        var wrap    = document.getElementById(wrapperId);
-        var trigger = document.getElementById(triggerId);
-        var label   = document.getElementById(labelId);
-        var panel   = document.getElementById(panelId);
-        var items   = panel.querySelectorAll(".ctrl-option");
-        function open()  { panel.classList.remove("hidden"); trigger.setAttribute("aria-expanded","true"); }
-        function close() { panel.classList.add("hidden");    trigger.setAttribute("aria-expanded","false"); }
-        trigger.addEventListener("click", function () {
-            panel.classList.contains("hidden") ? open() : close();
-        });
-        items.forEach(function (item) {
-            item.addEventListener("click", function () {
-                items.forEach(function (i) { i.classList.remove("active"); });
-                item.classList.add("active");
-                label.textContent = item.dataset.label;
-                activeMarca = item.dataset.value;
-                close();
-                filter();
-            });
-        });
-        document.addEventListener("click", function (e) {
-            if (!wrap.contains(e.target)) close();
-        });
-    }
-    makeDropdown("marca-wrap", "marca-trigger", "marca-label", "marca-panel");
-
-    var tipoWrap   = document.getElementById("tipo-wrap");
-    var tipoInput  = document.getElementById("tipo-combo");
-    var tipoPanel  = document.getElementById("tipo-panel");
-    var tipoChevron= document.getElementById("tipo-chevron");
-    var tipoClear  = document.getElementById("tipo-clear");
-    var tipoItems  = tipoPanel.querySelectorAll(".ctrl-option");
-    function tipoOpen()  { tipoPanel.classList.remove("hidden"); tipoInput.setAttribute("aria-expanded","true");  tipoChevron.classList.add("open"); }
-    function tipoClose() { tipoPanel.classList.add("hidden");    tipoInput.setAttribute("aria-expanded","false"); tipoChevron.classList.remove("open"); }
-    tipoInput.addEventListener("focus", tipoOpen);
-    tipoInput.addEventListener("input", function () {
-        tipoOpen();
-        var q = tipoInput.value.toLowerCase();
-        tipoItems.forEach(function (item) {
-            if (!item.dataset.value) { item.style.display = ""; return; }
-            item.style.display = item.dataset.label.toLowerCase().includes(q) ? "" : "none";
-        });
-    });
-    tipoInput.addEventListener("blur", function () { setTimeout(tipoClose, 160); });
-    tipoItems.forEach(function (item) {
-        item.addEventListener("mousedown", function (e) {
-            e.preventDefault();
-            tipoItems.forEach(function (i) { i.classList.remove("active"); });
-            item.classList.add("active");
-            activeTipo = item.dataset.value;
-            tipoInput.value = item.dataset.value ? item.dataset.label : "";
-            tipoClear.classList.toggle("hidden", !item.dataset.value);
-            tipoClose();
-            filter();
-        });
-    });
-    tipoClear.addEventListener("click", function () {
-        activeTipo = "";
-        tipoInput.value = "";
-        tipoClear.classList.add("hidden");
-        tipoItems.forEach(function (i) { i.classList.remove("active"); });
-        tipoItems[0].classList.add("active");
-        tipoInput.focus();
-        filter();
-    });
-    document.addEventListener("click", function (e) {
-        if (!tipoWrap.contains(e.target)) tipoClose();
-    });
-})();
-</script>
