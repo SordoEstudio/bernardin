@@ -3,7 +3,7 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 import PageHero from "../../components/PageHero.astro";
 import site from "../../data/site.json";
 import { cms } from "../../lib/cms";
-import { getProductImageUrl, getBrandIdForProduct, slugifyType } from "../../lib/products-utils";
+import { getProductImageUrl, getBrandIdForProduct, slugifyType, BRAND_CATEGORY_ID } from "../../lib/products-utils";
 import type { Category, Product } from "../../lib/cms/types";
 import '../../styles/products-index.css';
 
@@ -17,7 +17,8 @@ const [{ components }, allCats, { products: featuredRaw }] = await Promise.all([
 
 const productosHeader = cms.components.getByType<ProductosHeaderData>(components, "productos_header");
 
-const roots = allCats.filter((c) => c.parent === null);
+const brandIds = new Set(Object.values(BRAND_CATEGORY_ID));
+const roots = allCats.filter((c) => c.parent === null && !brandIds.has(c._id));
 
 const catImages = await Promise.all(
     roots.map(async (cat) => {
