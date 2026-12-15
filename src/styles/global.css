@@ -19,7 +19,7 @@
 
 /* ---------- Brand grid (reutilizable) ---------- */
 .brand-grid {
-  --cols: 3;
+  --cols: 4;
   --gap: 18px;
   --card-h: 250px;
   display: flex;

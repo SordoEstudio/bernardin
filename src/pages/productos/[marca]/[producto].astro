@@ -144,8 +144,18 @@ const specsHtml = specs ? marked.parse(specs) as string : null;
 </BaseLayout>
 <style>
     /* ── hero with product image ───────────────────────── */
-    .page-hero { overflow: visible; padding-top: 36px; }
-    .hero-with-image { padding-bottom: 0; } /* let image overflow section bottom */
+    .page-hero {
+        overflow: visible;
+        padding-top: 36px;
+        background: linear-gradient(118deg, #1f5e3c 0%, #257446 45%, #0b588f 100%);
+        color: white;
+        border-bottom: none;
+    }
+    .page-hero h1 { color: white; }
+    .page-hero .eyebrow { color: #a8e5b1; }
+    .page-hero .breadcrumbs,
+    .page-hero .breadcrumbs a { color: rgba(255,255,255,0.72); }
+    .hero-with-image { padding-bottom: 0; }
     .hero-with-image .container {
         display: flex;
         align-items: flex-end;

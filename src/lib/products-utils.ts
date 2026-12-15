@@ -59,11 +59,30 @@ export function getTypeNamesForProduct(p: Product): string[] {
 }
 
 export function getBrandIdForProduct(p: Product): string | undefined {
-    const names = getCategoryNames(p);
+    if (!p.categories?.length) return undefined;
+    const first = p.categories[0];
+    if (typeof first === 'string') {
+        // categories are raw IDs — match against known brand category IDs
+        for (const [brandId, catId] of Object.entries(BRAND_CATEGORY_ID)) {
+            if ((p.categories as string[]).includes(catId)) return brandId;
+        }
+        return undefined;
+    }
+    // categories are populated objects — match by name
+    const names = (p.categories as { _id: string; name: string }[]).map((c) => c.name);
     for (const [brandId, brandName] of Object.entries(BRAND_NAME_BY_ID)) {
         if (names.includes(brandName)) return brandId;
     }
     return undefined;
+}
+
+export function getMostSpecificTypes(p: Product, allCategories: { _id: string; name: string; parent: string | null }[]): string[] {
+    const names = getTypeNamesForProduct(p);
+    if (names.length <= 1) return names;
+    const cats = names.map((n) => allCategories.find((c) => c.name === n)).filter(Boolean) as { _id: string; name: string; parent: string | null }[];
+    // IDs of categories that are a parent of another cat in this product's list
+    const parentIdsInList = new Set(cats.map((c) => c.parent).filter((id): id is string => id !== null && cats.some((c) => c._id === id)));
+    return cats.filter((c) => !parentIdsInList.has(c._id)).map((c) => c.name);
 }
 
 export function slugifyType(name: string): string {

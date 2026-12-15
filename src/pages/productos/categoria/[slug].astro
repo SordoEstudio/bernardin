@@ -95,10 +95,7 @@ const { cat, parent, children, isLeaf, products, subcatImages } = Astro.props as
                                     <img class="cat-card-img" src={subcatImages[i]} alt={child.name} loading="lazy" />
                                 )}
                             </div>
-                            <div class="cat-card-label">
-                                <span>{child.name}</span>
-                                <span class="cat-card-arrow">→</span>
-                            </div>
+                            <div class="cat-card-label">{child.name}</div>
                         </a>
                     ))}
                 </div>

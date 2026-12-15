@@ -1,13 +1,16 @@
 ---
 import BaseLayout from "../../../layouts/BaseLayout.astro";
+import PageHero from "../../../components/PageHero.astro";
 import site from "../../../data/site.json";
 import { cms } from "../../../lib/cms";
-import type { Product, Category } from "../../../lib/cms/types";
-import { BRAND_CATEGORY_ID, getTypeNamesForProduct, slugifyType, getProductImageUrl } from "../../../lib/products-utils";
+import type { Product, Category, CMSComponent } from "../../../lib/cms/types";
+import { BRAND_CATEGORY_ID, getMostSpecificTypes, slugifyType, getProductImageUrl } from "../../../lib/products-utils";
 import '../../../styles/products-marca.css';
 
+interface ProductosHeaderData { img_header_optional?: string; }
+
 export async function getStaticPaths() {
-    const [brandsData, allCategories] = await Promise.all([
+    const [brandsData, allCategories, { components }] = await Promise.all([
         Promise.all(
             site.brands
                 .filter((b) => BRAND_CATEGORY_ID[b.id])
@@ -19,70 +22,103 @@ export async function getStaticPaths() {
                 ),
         ),
         cms.categories.list().catch(() => [] as Category[]),
+        cms.components.list({ page_filter: "Productos", locale: "es" }).catch(() => ({ components: [] as CMSComponent[] })),
     ]);
     const brandProductMap = new Map(brandsData.map(({ brandId, products }) => [brandId, products]));
+    const headerImg = cms.components.getByType<ProductosHeaderData>(components, "productos_header")?.img_header_optional;
     return site.brands.map((b) => ({
         params: { marca: b.id },
-        props: { brand: b, products: brandProductMap.get(b.id) ?? [], allCategories },
+        props: { brand: b, products: brandProductMap.get(b.id) ?? [], allCategories, headerImg },
     }));
 }
 
-const { brand, products, allCategories } = Astro.props as {
+const { brand, products, allCategories, headerImg } = Astro.props as {
     brand: (typeof site.brands)[number];
     products: Product[];
     allCategories: Category[];
+    headerImg?: string;
 };
-const uniqueTypes = [...new Set(products.flatMap((p) => getTypeNamesForProduct(p)))];
-const getCat = (name: string): Category | undefined =>
-    allCategories.find((c) => c.name === name);
+
+const catById = new Map(allCategories.map((c) => [c._id, c]));
+const BRAND_CAT_IDS = new Set(Object.values(BRAND_CATEGORY_ID));
+
+function getRootName(leafName: string): string {
+    const leaf = allCategories.find((c) => c.name === leafName);
+    if (!leaf || !leaf.parent) return leafName;
+    const parentId = typeof leaf.parent === 'string' ? leaf.parent : (leaf.parent as { _id: string })._id;
+    if (BRAND_CAT_IDS.has(parentId)) return leafName;
+    return catById.get(parentId)?.name ?? leafName;
+}
+
+const rootGroupMap = new Map<string, { rootCat?: Category; items: Product[]; leafMap: Map<string, Product[]> }>();
+
+for (const p of products) {
+    for (const leafName of getMostSpecificTypes(p, allCategories)) {
+        const rootName = getRootName(leafName);
+        if (!rootGroupMap.has(rootName)) {
+            rootGroupMap.set(rootName, {
+                rootCat: allCategories.find((c) => c.name === rootName),
+                items: [],
+                leafMap: new Map(),
+            });
+        }
+        const rg = rootGroupMap.get(rootName)!;
+        if (!rg.leafMap.has(leafName)) rg.leafMap.set(leafName, []);
+        rg.leafMap.get(leafName)!.push(p);
+        if (!rg.items.some((i) => i.slug === p.slug)) rg.items.push(p);
+    }
+}
+
+const rootGroups = Array.from(rootGroupMap.entries()).map(([rootName, { rootCat, items, leafMap }]) => {
+    const firstImg = items.map((p) => getProductImageUrl(p, "")).find(Boolean) ?? brand.logo;
+    const leaves = Array.from(leafMap.entries()).map(([leafName, prods]) => ({ leafName, prods }));
+    const showLeaves = leaves.length > 1 || (leaves.length === 1 && leaves[0].leafName !== rootName);
+    return { rootName, rootCat, items, leaves, firstImg, showLeaves };
+});
+
+const useCarousel = rootGroups.length > 5;
 ---
 
 <BaseLayout locale="es" title={`${brand.name} | Bernardin`}>
-    <section class="page-hero">
+    <PageHero imgHeader={headerImg}>
         <div class="container">
             <div class="breadcrumbs">
                 <a href="/productos">Productos</a> / {brand.name}
             </div>
-            <img
-                class="brand-logo-hero"
-                src={brand.logo}
-                alt={`Logo de ${brand.name}`}
-            />
+            <img class="brand-logo-hero" src={brand.logo} alt={`Logo de ${brand.name}`} />
             <p>{brand.tag}</p>
-            <div class="brand-strip" aria-label="Marcas Bernardin">
-                {
-                    site.brands.map((b) => (
-                        <a
-                            class:list={{ active: b.id === brand.id }}
-                            href={`/productos/${b.id}`}
-                        >
-                            <img src={b.logo} alt={b.name} />
-                        </a>
-                    ))
-                }
-            </div>
         </div>
-    </section>
+    </PageHero>
+
+    {rootGroups.length > 0 && (
+        <nav class:list={["cat-nav", { "cat-nav--scroll": useCarousel }]} aria-label={`Categorías ${brand.name}`}>
+            {useCarousel && (
+                <button class="cat-nav-arrow cat-nav-prev" type="button" aria-label="Anteriores">
+                    <svg viewBox="0 0 8 14" fill="none" aria-hidden="true"><path d="M7 1L1 7l6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+            )}
+            <div class="cat-nav-items" id="cat-nav-track">
+                {rootGroups.map(({ rootName, firstImg }) => (
+                    <button class="cat-nav-card" data-root={slugifyType(rootName)} type="button" aria-pressed="false">
+                        <div class="cat-nav-img">
+                            <img src={firstImg} alt={rootName} loading="lazy" />
+                        </div>
+                        <span class="cat-nav-name">{rootName}</span>
+                    </button>
+                ))}
+            </div>
+            {useCarousel && (
+                <button class="cat-nav-arrow cat-nav-next" type="button" aria-label="Siguientes">
+                    <svg viewBox="0 0 8 14" fill="none" aria-hidden="true"><path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+            )}
+        </nav>
+    )}
 
     <div class="controls-bar">
         <div class="container">
             <div class="chips-row" id="chips-row">
-                {uniqueTypes.map((typeName, i) => (
-                    <a
-                        class:list={["type-chip", { "type-chip-extra": i >= 4 }]}
-                        href={`#${slugifyType(typeName)}`}
-                    >{typeName}</a>
-                ))}
-                {uniqueTypes.length > 4 && (
-                    <button
-                        class="more-btn"
-                        id="type-chips-toggle"
-                        type="button"
-                        data-total={uniqueTypes.length}
-                        data-label-more="Ver más"
-                        data-label-less="Ocultar"
-                    >Ver más ({uniqueTypes.length - 4}) ↓</button>
-                )}
+                <div id="subcat-bar" class="subcat-row hidden"></div>
                 <div class="search-inline" id="search-inline">
                     <button class="search-open-btn" id="search-open-btn" type="button" aria-label="Buscar productos">
                         <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -102,40 +138,49 @@ const getCat = (name: string): Category | undefined =>
     <section class="section">
         <div class="container">
             <div class="products-column">
-                {
-                    uniqueTypes.map((typeName) => {
-                        const cat = getCat(typeName);
-                        const items = products.filter((p) =>
-                            getTypeNamesForProduct(p).includes(typeName),
-                        );
-                        return (
-                            <article class="category" id={slugifyType(typeName)}>
-                                <header>
-                                    <div>
-                                        <span class="eyebrow">{brand.name}</span>
-                                        <h2>{typeName}</h2>
+                {rootGroups.map(({ rootName, rootCat, items, leaves, showLeaves }) => (
+                    <article class="category" id={slugifyType(rootName)} data-root={slugifyType(rootName)}>
+                        <header>
+                            <h2>{rootName}</h2>
+                        </header>
+                        {rootCat?.description && <p>{rootCat.description}</p>}
+
+                        {!showLeaves ? (
+                            <div class="items">
+                                {items.map((p) => (
+                                    <article class="product-card" data-nombre={(p.locale?.title ?? p.slug).toLowerCase()}>
+                                        <a href={`/productos/${brand.id}/${p.slug}`}>
+                                            <div class="product-media">
+                                                <img src={getProductImageUrl(p, brand.logo)} alt={p.locale?.title ?? p.slug} />
+                                            </div>
+                                            <h3>{p.locale?.title ?? p.slug}</h3>
+                                        </a>
+                                    </article>
+                                ))}
+                            </div>
+                        ) : (
+                            <div class="leaf-groups">
+                                {leaves.map(({ leafName, prods }) => (
+                                    <div class="leaf-group" data-leaf={slugifyType(leafName)} data-leaf-name={leafName}>
+                                        <h3 class="leaf-heading">{leafName}</h3>
+                                        <div class="items">
+                                            {prods.map((p) => (
+                                                <article class="product-card" data-nombre={(p.locale?.title ?? p.slug).toLowerCase()}>
+                                                    <a href={`/productos/${brand.id}/${p.slug}`}>
+                                                        <div class="product-media">
+                                                            <img src={getProductImageUrl(p, brand.logo)} alt={p.locale?.title ?? p.slug} />
+                                                        </div>
+                                                        <h3>{p.locale?.title ?? p.slug}</h3>
+                                                    </a>
+                                                </article>
+                                            ))}
+                                        </div>
                                     </div>
-                                </header>
-                                <p>{cat?.description ?? ""}</p>
-                                <div class="items">
-                                    {items.map((p) => (
-                                        <article class="product-card" data-nombre={(p.locale?.title ?? p.slug).toLowerCase()}>
-                                            <a href={`/productos/${brand.id}/${p.slug}`}>
-                                                <div class="product-media">
-                                                    <img
-                                                        src={getProductImageUrl(p, brand.logo)}
-                                                        alt={p.locale?.title ?? p.slug}
-                                                    />
-                                                </div>
-                                                <h3>{p.locale?.title ?? p.slug}</h3>
-                                            </a>
-                                        </article>
-                                    ))}
-                                </div>
-                            </article>
-                        );
-                    })
-                }
+                                ))}
+                            </div>
+                        )}
+                    </article>
+                ))}
             </div>
         </div>
     </section>
@@ -147,52 +192,165 @@ const getCat = (name: string): Category | undefined =>
     var openBtn      = document.getElementById("search-open-btn");
     var closeBtn     = document.getElementById("search-close-btn");
     var searchInput  = document.getElementById("brand-search");
-    var cards        = document.querySelectorAll(".product-card");
-    var categories   = document.querySelectorAll("article.category");
+    var subcatBar    = document.getElementById("subcat-bar");
+    var catNavTrack  = document.getElementById("cat-nav-track");
+    var sections     = Array.from(document.querySelectorAll("article.category[data-root]"));
+    var activeFilter = "";
+    var activeLeaf   = "";
 
-    openBtn.addEventListener("click", function () {
-        searchInline.classList.add("open");
-        searchInput.focus();
+    // ── Infinite carousel ─────────────────────────────
+    var prevBtn = document.querySelector(".cat-nav-prev");
+    var nextBtn = document.querySelector(".cat-nav-next");
+    var allCatCards;
+
+    if (prevBtn && catNavTrack) {
+        var scrollAmt = 134 * 3;
+        var origList = Array.from(catNavTrack.querySelectorAll(".cat-nav-card"));
+
+        // Prepend clone set
+        var preFrag = document.createDocumentFragment();
+        origList.forEach(function (c) {
+            var cl = c.cloneNode(true);
+            cl.setAttribute("aria-hidden", "true");
+            preFrag.appendChild(cl);
+        });
+        catNavTrack.insertBefore(preFrag, catNavTrack.firstChild);
+
+        // Append clone set
+        var postFrag = document.createDocumentFragment();
+        origList.forEach(function (c) {
+            var cl = c.cloneNode(true);
+            cl.setAttribute("aria-hidden", "true");
+            postFrag.appendChild(cl);
+        });
+        catNavTrack.appendChild(postFrag);
+
+        // Start at real items (instant — smooth CSS would animate this otherwise)
+        requestAnimationFrame(function () {
+            var oneSet = Math.round(catNavTrack.scrollWidth / 3);
+            catNavTrack.style.scrollBehavior = "auto";
+            catNavTrack.scrollLeft = oneSet;
+            // Restore smooth and wire loop listener only after instant jump completes
+            requestAnimationFrame(function () {
+                catNavTrack.style.scrollBehavior = "";
+                var jumping = false;
+
+                function jumpBy(delta) {
+                    jumping = true;
+                    catNavTrack.style.scrollBehavior = "auto";
+                    catNavTrack.scrollLeft += delta;
+                    requestAnimationFrame(function () {
+                        catNavTrack.style.scrollBehavior = "";
+                        setTimeout(function () { jumping = false; }, 20);
+                    });
+                }
+
+                catNavTrack.addEventListener("scroll", function () {
+                    if (jumping) return;
+                    if (catNavTrack.scrollLeft < oneSet * 0.4) jumpBy(oneSet);
+                    else if (catNavTrack.scrollLeft > oneSet * 1.6) jumpBy(-oneSet);
+                });
+            });
+        });
+
+        var scrollLocked = false;
+        prevBtn.addEventListener("click", function () {
+            if (scrollLocked) return;
+            scrollLocked = true;
+            catNavTrack.scrollBy({ left: -scrollAmt, behavior: "smooth" });
+            setTimeout(function () { scrollLocked = false; }, 350);
+        });
+        nextBtn.addEventListener("click", function () {
+            if (scrollLocked) return;
+            scrollLocked = true;
+            catNavTrack.scrollBy({ left: scrollAmt, behavior: "smooth" });
+            setTimeout(function () { scrollLocked = false; }, 350);
+        });
+
+        // All cards (real + clones) for visual state updates
+        allCatCards = Array.from(catNavTrack.querySelectorAll(".cat-nav-card[data-root]"));
+    } else {
+        allCatCards = Array.from(document.querySelectorAll(".cat-nav-card[data-root]"));
+    }
+
+    // Real cards only (clones have aria-hidden) for click listeners
+    var catCards = Array.from(document.querySelectorAll(".cat-nav-card[data-root]:not([aria-hidden])"));
+
+    // ── Filters ───────────────────────────────────────
+    function applyFilters() {
+        var q = searchInput.value.toLowerCase().trim();
+        sections.forEach(function (s) {
+            if (activeFilter && s.dataset.root !== activeFilter) {
+                s.classList.add("hidden");
+                return;
+            }
+            var leafGroups = Array.from(s.querySelectorAll(".leaf-group[data-leaf]"));
+            leafGroups.forEach(function (lg) {
+                lg.classList.toggle("hidden", !!(activeLeaf && lg.dataset.leaf !== activeLeaf));
+            });
+            var cards = Array.from(s.querySelectorAll(".product-card"));
+            cards.forEach(function (c) {
+                if (c.closest(".leaf-group.hidden")) { c.classList.add("hidden"); return; }
+                c.classList.toggle("hidden", !!(q && !(c.dataset.nombre || "").includes(q)));
+            });
+            var hasVisible = s.querySelectorAll(".product-card:not(.hidden)").length > 0;
+            s.classList.toggle("hidden", !hasVisible);
+        });
+    }
+
+    function updateSubcatBar() {
+        if (!activeFilter) {
+            subcatBar.classList.add("hidden");
+            subcatBar.innerHTML = "";
+            activeLeaf = "";
+            return;
+        }
+        var section = sections.find(function (s) { return s.dataset.root === activeFilter; });
+        var leafGroups = section ? Array.from(section.querySelectorAll(".leaf-group[data-leaf]")) : [];
+        if (leafGroups.length <= 1) {
+            subcatBar.classList.add("hidden");
+            subcatBar.innerHTML = "";
+            activeLeaf = "";
+            return;
+        }
+        var html = '<button class="subcat-chip active" data-leaf="" type="button">Todos</button>';
+        leafGroups.forEach(function (lg) {
+            html += '<button class="subcat-chip" data-leaf="' + lg.dataset.leaf + '" type="button">' + lg.dataset.leafName + '</button>';
+        });
+        subcatBar.innerHTML = html;
+        subcatBar.classList.remove("hidden");
+        activeLeaf = "";
+        subcatBar.querySelectorAll(".subcat-chip").forEach(function (chip) {
+            chip.addEventListener("click", function () {
+                activeLeaf = chip.dataset.leaf;
+                subcatBar.querySelectorAll(".subcat-chip").forEach(function (c) {
+                    c.classList.toggle("active", c.dataset.leaf === activeLeaf);
+                });
+                applyFilters();
+            });
+        });
+    }
+
+    catCards.forEach(function (card) {
+        card.addEventListener("click", function () {
+            var root = card.dataset.root;
+            activeFilter = (activeFilter === root) ? "" : root;
+            allCatCards.forEach(function (c) {
+                var on = !!activeFilter && c.dataset.root === activeFilter;
+                c.classList.toggle("active", on);
+                c.setAttribute("aria-pressed", on ? "true" : "false");
+            });
+            updateSubcatBar();
+            applyFilters();
+        });
     });
+
+    openBtn.addEventListener("click", function () { searchInline.classList.add("open"); searchInput.focus(); });
     closeBtn.addEventListener("click", function () {
         searchInline.classList.remove("open");
         searchInput.value = "";
-        cards.forEach(function (c) { c.classList.remove("hidden"); });
-        categories.forEach(function (c) { c.classList.remove("hidden"); });
+        applyFilters();
     });
-
-    /* ── filter ── */
-    searchInput.addEventListener("input", function () {
-        var q = searchInput.value.toLowerCase().trim();
-        if (!q) {
-            cards.forEach(function (c) { c.classList.remove("hidden"); });
-            categories.forEach(function (c) { c.classList.remove("hidden"); });
-            return;
-        }
-        cards.forEach(function (card) {
-            card.classList.toggle("hidden", !(card.dataset.nombre || "").includes(q));
-        });
-        categories.forEach(function (cat) {
-            var hasVisible = cat.querySelectorAll(".product-card:not(.hidden)").length > 0;
-            cat.classList.toggle("hidden", !hasVisible);
-        });
-    });
-
-    /* ── chips expand ── */
-    var toggle = document.getElementById("type-chips-toggle");
-    if (toggle) {
-        var total     = toggle.dataset.total;
-        var labelMore = toggle.dataset.labelMore;
-        var labelLess = toggle.dataset.labelLess;
-        toggle.addEventListener("click", function () {
-            var extras   = document.querySelectorAll(".type-chip-extra");
-            var expanded = toggle.dataset.expanded === "1";
-            extras.forEach(function (e) { e.style.display = expanded ? "none" : "inline-block"; });
-            toggle.dataset.expanded = expanded ? "0" : "1";
-            toggle.textContent = expanded
-                ? labelMore + " (" + (total - 4) + ") ↓"
-                : labelLess + " ↑";
-        });
-    }
+    searchInput.addEventListener("input", applyFilters);
 })();
 </script>
