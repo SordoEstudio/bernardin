@@ -10,8 +10,17 @@ import '../../../styles/products-categoria.css';
 export async function getStaticPaths() {
     const allCats = await cms.categories.list().catch(() => [] as Category[]);
 
+    // Deduplicate: some legacy categories share the same effective slug
+    const seen = new Set<string>();
+    const uniqueCats = allCats.filter((cat) => {
+        const s = cat.slug ?? slugifyType(cat.name);
+        if (seen.has(s)) return false;
+        seen.add(s);
+        return true;
+    });
+
     return Promise.all(
-        allCats.map(async (cat) => {
+        uniqueCats.map(async (cat) => {
             const children = allCats.filter((c) => c.parent === cat._id);
             const isLeaf = children.length === 0;
             const parent = cat.parent ? allCats.find((c) => c._id === cat.parent) ?? null : null;
