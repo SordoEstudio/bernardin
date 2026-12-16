@@ -41,17 +41,17 @@ function resolveProductCatNames(p: Product): string[] {
 const brandIds = new Set(Object.values(BRAND_CATEGORY_ID));
 const roots = allCats.filter((c) => c.parent === null && !brandIds.has(c._id));
 
-const catImages = await Promise.all(
+const catData = await Promise.all(
     roots.map(async (cat) => {
-        if (cat.image) return cat.image;
         const { products } = await cms.products
             .list({ category: cat._id, limit: 1, locale: "es" })
             .catch(() => ({ products: [] as Product[] }));
-        return products[0] ? getProductImageUrl(products[0], "") : "";
+        const image = cat.image || (products[0] ? getProductImageUrl(products[0], "") : "");
+        return { cat, image, hasProducts: products.length > 0 };
     }),
 );
 
-const rootsWithImages = roots.map((cat, i) => ({ cat, image: catImages[i] }));
+const rootsWithImages = catData.filter(({ hasProducts }) => hasProducts);
 
 const featured = featuredRaw
     .filter((p) => getBrandIdForProduct(p))
@@ -78,14 +78,17 @@ const brandGroups = orderedBrands.map((brandId) => ({
 }));
 
 // Category options for filter: roots sorted, then their children grouped under each root
+const usedCatNames = new Set(enrichedAll.flatMap(({ catNames }) => catNames));
+
 const nonBrandCats = allCats.filter((c) => !brandIds.has(c._id));
 const rootCats = nonBrandCats.filter((c) => c.parent === null).sort((a, b) => a.name.localeCompare(b.name, "es"));
 const catOptions: { cat: Category; isChild: boolean }[] = [];
 for (const root of rootCats) {
-    catOptions.push({ cat: root, isChild: false });
     const children = nonBrandCats
-        .filter((c) => c.parent === root._id)
+        .filter((c) => c.parent === root._id && usedCatNames.has(c.name))
         .sort((a, b) => a.name.localeCompare(b.name, "es"));
+    if (!usedCatNames.has(root.name) && children.length === 0) continue;
+    catOptions.push({ cat: root, isChild: false });
     for (const child of children) {
         catOptions.push({ cat: child, isChild: true });
     }
