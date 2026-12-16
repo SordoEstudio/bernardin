@@ -44,9 +44,10 @@ const roots = allCats.filter((c) => c.parent === null && !brandIds.has(c._id));
 const catData = await Promise.all(
     roots.map(async (cat) => {
         const { products } = await cms.products
-            .list({ category: cat._id, limit: 1, locale: "en" })
+            .list({ category: cat._id, limit: 20, locale: "en" })
             .catch(() => ({ products: [] as Product[] }));
-        const image = cat.image || (products[0] ? getProductImageUrl(products[0], "") : "");
+        const withImage = products.find((p) => !!getProductImageUrl(p, ""));
+        const image = cat.image || (withImage ? getProductImageUrl(withImage, "") : "");
         return { cat, image, hasProducts: products.length > 0 };
     }),
 );

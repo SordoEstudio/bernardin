@@ -39,9 +39,10 @@ export async function getStaticPaths() {
                 const childData = await Promise.all(
                     children.map(async (child) => {
                         const res = await cms.products
-                            .list({ category: child._id, limit: 1, locale: "en" })
+                            .list({ category: child._id, limit: 20, locale: "en" })
                             .catch(() => ({ products: [] as Product[] }));
-                        const image = child.image || (res.products[0] ? getProductImageUrl(res.products[0], "") : "");
+                        const withImage = res.products.find((p) => !!getProductImageUrl(p, ""));
+                        const image = child.image || (withImage ? getProductImageUrl(withImage, "") : "");
                         return { child, image, hasProducts: res.products.length > 0 };
                     }),
                 );
