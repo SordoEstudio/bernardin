@@ -27,7 +27,7 @@ interface ContactItem { txt_label: string; link_destino: string; txt_valor?: str
 interface ContactoInfoData { lista_contacto?: ContactItem[]; }
 const [{ components: _contactComponents }, _clientConfig] = await Promise.all([
   cms.components.list({ page_filter: "Contacto", locale: currentLocale }).catch(() => ({ components: [] })),
-  cms.clientConfig.get().catch(() => null),
+  cms.clientConfig.get(Astro.site?.hostname).catch(() => null),
 ]);
 const gscVerification = _clientConfig?.seo?.analytics?.googleSiteVerification ?? undefined;
 const _contactoInfo = cms.components.getByType<ContactoInfoData>(_contactComponents, "contacto_info");
