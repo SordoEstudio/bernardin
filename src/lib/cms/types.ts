@@ -329,6 +329,14 @@ export interface ClientConfig {
   theme?: Record<string, unknown>;
   modules?: Record<string, boolean>;
   domains?: string[];
+  seo?: {
+    analytics?: {
+      googleSiteVerification?: string | null;
+      googleAnalytics?: string | null;
+      googleTagManager?: string | null;
+    };
+    [key: string]: unknown;
+  };
 }
 
 // ─── Forms ────────────────────────────────────────────────────────────────────

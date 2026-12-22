@@ -25,9 +25,11 @@ const nav = site.nav[currentLocale] as NavItem[];
 
 interface ContactItem { txt_label: string; link_destino: string; txt_valor?: string; }
 interface ContactoInfoData { lista_contacto?: ContactItem[]; }
-const { components: _contactComponents } = await cms.components
-  .list({ page_filter: "Contacto", locale: currentLocale })
-  .catch(() => ({ components: [] }));
+const [{ components: _contactComponents }, _clientConfig] = await Promise.all([
+  cms.components.list({ page_filter: "Contacto", locale: currentLocale }).catch(() => ({ components: [] })),
+  cms.clientConfig.get().catch(() => null),
+]);
+const gscVerification = _clientConfig?.seo?.analytics?.googleSiteVerification ?? undefined;
 const _contactoInfo = cms.components.getByType<ContactoInfoData>(_contactComponents, "contacto_info");
 const _contactItems = _contactoInfo?.lista_contacto ?? [];
 const _emailItem = _contactItems.find((c) => c.link_destino.startsWith("mailto:"));
@@ -60,7 +62,7 @@ const logoAlt =
 /* ---------- SEO ---------- */
 const defaultDescription =
   currentLocale === "es"
-    ? "Bernardin: maquinaria agrícola y tecnología de precisión para el campo argentino. Representamos marcas internacionales con asesoramiento y servicio postventa."
+    ? "Bernardin: maquinaria agrícola y tecnología de precisión para el campo argentino. Marcas internacionales con asesoramiento y servicio postventa."
     : "Bernardin: agricultural machinery and precision technology for Argentine farms. International brands with expert advice and after-sales service.";
 const metaDescription = description ?? defaultDescription;
 
@@ -109,15 +111,23 @@ const jsonLd = {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {gscVerification && <meta name="google-site-verification" content={gscVerification} />}
+    <!-- Si la clave no aparece, configurar en CMS admin: Settings → SEO → google_site_verification -->
     <title>{title}</title>
     <meta name="description" content={metaDescription} />
     <meta
       name="robots"
       content={noindex
         ? "noindex, nofollow"
-        : "index, follow, max-image-preview:large"}
+        : "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"}
     />
-    <link rel="canonical" href={canonical} />
+    {!noindex && <link rel="canonical" href={canonical} />}
+    <!-- Font preconnect — eliminates render-blocking @import -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=PT+Sans:wght@400;700&display=swap" />
+    <!-- Preload logo — always above the fold -->
+    <link rel="preload" href={site.theme.logo} as="image" type="image/svg+xml" />
 
     <!-- Idiomas alternativos -->
     <link rel="alternate" hreflang="es-AR" href={esHref} />
@@ -165,12 +175,16 @@ const jsonLd = {
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
   </head>
   <body>
+    <a class="skip-link" href="#main-content">
+      {currentLocale === "es" ? "Saltar al contenido" : "Skip to content"}
+    </a>
     <header class="site-header">
       <div class="container nav">
         <a class="logo" href={home} aria-label={`${logoAlt} home`}>
-          <img src={site.theme.logo} alt={logoAlt} />
+          <img src={site.theme.logo} alt={logoAlt} fetchpriority="high" />
         </a>
         <nav
+          id="main-nav"
           class="navlinks"
           aria-label={currentLocale === "es"
             ? "Navegación principal"
@@ -210,12 +224,14 @@ const jsonLd = {
         <button
           class="menu"
           aria-label={currentLocale === "es" ? "Abrir menú" : "Open menu"}
-          onclick="document.querySelector('.navlinks').classList.toggle('open')"
+          aria-expanded="false"
+          aria-controls="main-nav"
+          onclick="const nav=document.querySelector('.navlinks');const open=nav.classList.toggle('open');this.setAttribute('aria-expanded',open);this.setAttribute('aria-label',open?(document.documentElement.lang==='es'?'Cerrar menú':'Close menu'):(document.documentElement.lang==='es'?'Abrir menú':'Open menu'))"
           >☰</button
         >
       </div>
     </header>
-    <main><slot /></main>
+    <main id="main-content"><slot /></main>
     <a
       class="whatsapp"
       href={`https://wa.me/${contactWa}?text=${encodeURIComponent(locale === "es" ? "Hola Bernardin, me comunico desde el sitio web." : "Hi Bernardin, I am contacting you from the website.")}`}
@@ -282,6 +298,20 @@ const jsonLd = {
   </body>
 </html>
 <style>
+  .skip-link {
+    position: absolute;
+    top: -100%;
+    left: 0;
+    padding: 12px 20px;
+    background: var(--blue);
+    color: white;
+    font-weight: 700;
+    z-index: 100;
+    text-decoration: none;
+  }
+  .skip-link:focus {
+    top: 0;
+  }
   .logo {
     display: inline-flex;
     align-items: center;
