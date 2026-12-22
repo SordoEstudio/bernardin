@@ -2,6 +2,7 @@
 import "../styles/global.css";
 import site from "../data/site.json";
 import { cms } from "../lib/cms";
+import Analytics from "@vercel/analytics/astro";
 
 type Locale = "es" | "en";
 type NavItem = [label: string, href: string];
@@ -295,6 +296,7 @@ const jsonLd = {
         </small>
       </div>
     </footer>
+    <Analytics />
   </body>
 </html>
 <style>
