@@ -126,7 +126,10 @@ const successMsg = formSchema?.settings?.success_message ?? '¡Mensaje enviado!'
       let json = null;
       try { json = await res.json(); } catch {}
       if (res.ok || json?.success) {
-        form.innerHTML = `<p style="color:var(--green);padding:24px">${json?.data?.message ?? successMsg}</p>`;
+        const msgEl = document.createElement('p');
+        msgEl.style.cssText = 'color:var(--green);padding:24px';
+        msgEl.textContent = json?.data?.message ?? successMsg;
+        form.replaceChildren(msgEl);
       } else { btn.disabled = false; alert('Error al enviar. Intente nuevamente.'); }
     } catch { btn.disabled = false; alert('Error de conexión. Intente nuevamente.'); }
   });

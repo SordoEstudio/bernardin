@@ -2,3 +2,5 @@ User-agent: *
 Allow: /
 
 Sitemap: https://bernardin.com.ar/sitemap-index.xml
+
+Content-Signal: ai-train=yes, search=yes, ai-input=yes

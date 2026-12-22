@@ -1,5 +1,16 @@
 {
   "rewrites": [
     { "source": "/api/cms/:path*", "destination": "https://micms.website/api/public/v1/:path*" }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Link",
+          "value": "</sitemap-index.xml>; rel=\"sitemap\", </llms.txt>; rel=\"alternate\"; type=\"text/plain\", </robots.txt>; rel=\"alternate\"; type=\"text/plain\""
+        }
+      ]
+    }
   ]
 }

@@ -3,6 +3,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import PageHero from '../../components/PageHero.astro';
 import { cms } from '../../lib/cms';
 import type { NewsItem } from '../../lib/cms/types';
+import sanitizeHtml from 'sanitize-html';
 
 interface NoticiasHeaderData { txt_eyebrow?: string; txt_volver?: string; img_header_optional?: string; }
 
@@ -20,8 +21,37 @@ const fmtDate = (item: NewsItem) =>
         month: '2-digit',
         year: 'numeric',
     });
+const pageUrl = new URL(`/noticias/${article.slug}/`, Astro.site).href;
+const siteUrl = new URL('/', Astro.site).href;
+const articleJsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+        {
+            "@type": "NewsArticle",
+            "@id": `${pageUrl}#article`,
+            "headline": article.title,
+            ...(article.summary && { "description": article.summary }),
+            "datePublished": article.publishedAt ?? article.createdAt,
+            "dateModified": article.updatedAt ?? article.publishedAt ?? article.createdAt,
+            "author": { "@id": `${siteUrl}#organization` },
+            "publisher": { "@id": `${siteUrl}#organization` },
+            "mainEntityOfPage": { "@id": pageUrl },
+            ...(article.image?.url && { "image": article.image.url }),
+        },
+        {
+            "@type": "BreadcrumbList",
+            "@id": `${pageUrl}#breadcrumb`,
+            "itemListElement": [
+                { "@type": "ListItem", "position": 1, "name": "Inicio", "item": siteUrl },
+                { "@type": "ListItem", "position": 2, "name": "Noticias", "item": new URL('/noticias/', Astro.site).href },
+                { "@type": "ListItem", "position": 3, "name": article.title, "item": pageUrl },
+            ],
+        },
+    ],
+};
 ---
-<BaseLayout title={`${article.title} | Bernardin`} locale="es">
+<BaseLayout title={`${article.title} | Bernardin`} locale="es" type="article">
+    <script type="application/ld+json" set:html={JSON.stringify(articleJsonLd)} />
     <PageHero imgHeader={noticiasHeader?.img_header_optional}>
         <div class="container">
             <div class="breadcrumbs"><a href="/noticias">Noticias</a> / {fmtDate(article)}</div>
@@ -35,7 +65,7 @@ const fmtDate = (item: NewsItem) =>
             <div class="article-cover"><strong>Bernardin</strong></div>
             <div class="article-copy">
                 <time>{fmtDate(article)}</time>
-                <div set:html={article.content ?? ''} />
+                <div set:html={sanitizeHtml(article.content ?? '')} />
                 {article.gallery && article.gallery.length > 0 && (
                     <div class="media-carousel">
                         <div class="media-track">

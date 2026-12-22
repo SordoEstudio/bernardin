@@ -6,12 +6,15 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "start": "astro preview"
+    "start": "astro preview",
+    "generate-assets": "node scripts/generate-assets.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.4",
+    "@types/sanitize-html": "^2.16.2",
     "astro": "^7.3.3",
-    "marked": "^18.3.0"
+    "marked": "^18.3.0",
+    "sanitize-html": "^2.19.0"
   },
   "allowScripts": {
     "esbuild@0.28.2": true
