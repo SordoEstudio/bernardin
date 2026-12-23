@@ -1,0 +1,34 @@
+# Bernardin Máquinas Agrícolas
+
+> Distribuidores oficiales de maquinaria agrícola y tecnología de precisión para el campo argentino. Representamos marcas internacionales con asesoramiento y servicio postventa desde 1924.
+
+## Empresa
+
+- [Inicio](https://bernardin.com.ar/): Presentación de Bernardin y sus marcas representadas
+- [Empresa](https://bernardin.com.ar/empresa/): Historia desde 1924, hitos y valores corporativos
+- [Noticias](https://bernardin.com.ar/noticias/): Novedades, lanzamientos y artículos del sector agro
+- [Contacto](https://bernardin.com.ar/contacto/): Formulario de contacto, email y WhatsApp
+
+## Productos por marca
+
+- [Catálogo completo](https://bernardin.com.ar/productos/): Búsqueda por marca, categoría y tipo de equipo
+- [Bernardín](https://bernardin.com.ar/productos/bernardin/): Fertilizadoras y equipos viales fabricados en Argentina
+- [UNIA](https://bernardin.com.ar/productos/unia/): Maquinaria para preparación y acondicionamiento de suelos
+- [Antonio Carraro](https://bernardin.com.ar/productos/antonio-carraro/): Tractores especializados de alta maniobrabilidad
+- [SaMASZ](https://bernardin.com.ar/productos/samasz/): Equipos de forraje — segadoras, rastrillos y henificadoras
+
+## Categorías de productos
+
+- [Fertilizadoras](https://bernardin.com.ar/productos/categoria/fertilizadoras/): Fertilizadoras centrífugas y de precisión Bernardín
+- [Equipos viales](https://bernardin.com.ar/productos/categoria/equipos-viales/): Equipos para mantenimiento de caminos Bernardín
+- [Acondicionadores de suelos](https://bernardin.com.ar/productos/categoria/acondicionadores-de-suelos/): Maquinaria UNIA para preparación del lote
+- [Tractores especializados](https://bernardin.com.ar/productos/categoria/tractores/): Tractores Antonio Carraro para trabajos exigentes
+- [Forraje](https://bernardin.com.ar/productos/categoria/forraje/): Segadoras, rastrillos y henificadoras SaMASZ
+
+## English version
+
+- [Home](https://bernardin.com.ar/en/): English version of the site
+- [Company](https://bernardin.com.ar/en/empresa/): Company history and values
+- [Products](https://bernardin.com.ar/en/productos/): Full product catalog in English
+- [News](https://bernardin.com.ar/en/noticias/): Latest news in English
+- [Contact](https://bernardin.com.ar/en/contacto/): Contact information in English

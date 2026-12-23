@@ -1,0 +1,40 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+<BaseLayout title="Página no encontrada | Bernardin" noindex={true}>
+  <section class="not-found">
+    <div class="container">
+      <span class="eyebrow">Error 404</span>
+      <h1>Página no encontrada</h1>
+      <p>El contenido que buscás no existe o fue movido.</p>
+      <div class="actions">
+        <a class="btn" href="/">Ir al inicio</a>
+        <a class="btn alt" href="/productos">Ver productos</a>
+        <a class="btn alt" href="/contacto">Contacto</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+<style>
+  .not-found {
+    min-height: calc(100vh - 78px);
+    display: flex;
+    align-items: center;
+    padding: 80px 0;
+    background: var(--pale);
+  }
+  .not-found h1 {
+    font-size: clamp(2.5rem, 6vw, 5rem);
+    margin: 16px 0 20px;
+  }
+  .not-found p {
+    font-size: 1.15rem;
+    color: #587064;
+    margin: 0 0 36px;
+  }
+  .actions {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+</style>
