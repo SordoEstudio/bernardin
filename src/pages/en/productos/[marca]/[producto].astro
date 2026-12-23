@@ -70,6 +70,12 @@ const productJsonLd = {
             "manufacturer": { "@id": `${siteUrl}#organization` },
             "url": pageUrl,
             ...(hasProductImages && { "image": images[0] }),
+            "offers": {
+                "@type": "Offer",
+                "url": pageUrl,
+                "availability": "https://schema.org/InStock",
+                "seller": { "@id": `${siteUrl}#organization` },
+            },
         },
         {
             "@type": "BreadcrumbList",
