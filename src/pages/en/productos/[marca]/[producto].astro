@@ -53,6 +53,9 @@ const hasProductImages = (product.images ?? []).some(img => !!img);
 const images = getProductImages(product, brand.logo);
 const productName = product.locale?.title ?? product.slug;
 const productDescRaw = product.locale?.description ?? "";
+const metaDescription = productDescRaw
+    ? productDescRaw.replace(/[#*`_[\]()!>~]/g, '').replace(/\n+/g, ' ').trim().substring(0, 160)
+    : `${productName} by ${brand.name}. Agricultural machinery available at Bernardin.`;
 const { intro, specs } = splitDescription(productDescRaw);
 const introHtml = sanitizeHtml(marked.parse(intro) as string);
 const specsHtml = specs ? sanitizeHtml(marked.parse(specs) as string) : null;
@@ -91,7 +94,7 @@ const productJsonLd = {
 };
 ---
 
-<BaseLayout locale="en" title={`${productName} | ${brand.name} | Bernardin`}>
+<BaseLayout locale="en" title={`${productName} | ${brand.name} | Bernardin`} description={metaDescription}>
     <script type="application/ld+json" set:html={JSON.stringify(productJsonLd)} />
     <section class:list={["page-hero", { "hero-with-image": hasProductImages }]}>
         <div class="container">

@@ -70,9 +70,12 @@ const { cat, parent, children, isLeaf, products, subcatImages } = Astro.props as
     products: Product[];
     subcatImages: string[];
 };
+const catMetaDescription = cat.description
+    ? cat.description.substring(0, 160)
+    : `${cat.name}: agricultural machinery available at Bernardin. Find the best equipment for your farm.`;
 ---
 
-<BaseLayout locale="en" title={`${cat.name} | Products | Bernardin`}>
+<BaseLayout locale="en" title={`${cat.name} | Products | Bernardin`} description={catMetaDescription}>
     <div class="container">
         <div class="cat-page-header">
             <nav class="cat-breadcrumb">

@@ -50,7 +50,7 @@ const articleJsonLd = {
     ],
 };
 ---
-<BaseLayout title={`${article.title} | Bernardin`} locale="es" type="article">
+<BaseLayout title={`${article.title} | Bernardin`} locale="es" type="article" description={article.summary ?? undefined}>
     <script type="application/ld+json" set:html={JSON.stringify(articleJsonLd)} />
     <PageHero imgHeader={noticiasHeader?.img_header_optional}>
         <div class="container">
